@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0b0d10;
+  --panel: #14181d;
+  --panel-2: #1a1f26;
+  --line: #262d36;
+  --fg: #e6e9ee;
+  --muted: #98a2b3;
+  --accent: #7dd3fc;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --good: #86efac;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Apple SD Gothic Neo",
+    "Pretendard", sans-serif;
+  font-feature-settings: "tnum";
+}
+
+code,
+pre,
+.mono {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
+
+/*
+ * 실험 대상 DOM에는 유틸리티 클래스를 쓰지 않는다.
+ * 관찰하려는 스타일 변경이 다른 규칙에 묻히면 안 되기 때문에
+ * 실험용 클래스는 여기 순수 CSS로만 정의한다.
+ */
+.lab-surface {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.thrash-item {
+  background: #2b3440;
+  margin-bottom: 2px;
+  width: 100%;
+}
+
+@keyframes lab-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lab-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--accent);
+  animation: lab-spin 1s linear infinite;
+}
+
+@keyframes lab-width {
+  0%,
+  100% {
+    width: 40px;
+  }
+  50% {
+    width: 320px;
+  }
+}
+
+@keyframes lab-transform {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(280px);
+  }
+}
+
+.anim-width {
+  height: 40px;
+  background: var(--bad);
+  animation: lab-width 1.4s ease-in-out infinite;
+}
+
+.anim-transform {
+  height: 40px;
+  width: 40px;
+  background: var(--good);
+  animation: lab-transform 1.4s ease-in-out infinite;
+  will-change: transform;
+}

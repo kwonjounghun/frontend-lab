@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 같은 브랜치에 연달아 push하면 이전 실행을 취소한다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: typecheck + production build
+    runs-on: ubuntu-latest
+
+    env:
+      # .env.example의 더미값. 실제 비밀이 아니라 Phase 10-4의 실험 조건이다.
+      # 진짜 비밀이 필요해지면 이 두 줄을 secrets 참조로 바꾼다.
+      NEXT_PUBLIC_LAB_FLAG: public-value
+      LAB_SECRET: server-only-value
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # tsconfig의 include가 next-env.d.ts와 .next/types/**/*.ts를 잡는다.
+      # 둘 다 build가 생성하므로 typecheck는 반드시 build 뒤에 온다.
+      - name: Production build
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck

@@ -21,6 +21,17 @@ pnpm install
 pnpm dev
 ```
 
+회귀 검증은 Node.js 22.6 이상에서 실행한다.
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+테스트는 렌더 계측의 초기 HTML, ETag 버전 재검증, CLS 시간 구간 집계,
+Web Vitals 중복 수집과 버전 태그 보존을 확인한다. DevTools 관찰도 함께 수행한다.
+
 일부 실험은 dev 모드에서 가설을 검증할 수 없다. 각 실험 상단의 배지를 본다.
 
 | 배지 | 뜻 |
@@ -32,6 +43,9 @@ pnpm dev
 ```bash
 # production build 실험용
 pnpm build && pnpm start
+
+# 번들 구성을 청크 단위로 볼 때 (.next/diagnostics/analyze/index.html)
+pnpm analyze
 ```
 
 `/scenario/prod-only-error`는 환경 변수를 쓴다.
@@ -74,6 +88,21 @@ app/api/*               실험 조건을 만들기 위한 API (지연·크기·�
 규칙에 묻히면 안 되기 때문에, 실험용 스타일은 `app/globals.css`에 순수 CSS로만
 둔다.
 
+## 측정 조건
+
+- render 숫자는 현재 마운트의 컴포넌트 함수 호출 횟수다. React 커밋 수와 다르다.
+  숫자는 표시용 DOM만 갱신하고, 측정 대상 state를 바꿔 추가 렌더를 만들지 않는다.
+- 성능·관측 실험 링크는 새 문서를 연다. 그 외 링크도 prefetch를 꺼 두어 다른
+  실험의 JS가 Network와 Coverage 결과에 섞이지 않게 한다.
+- LCP는 `?image=on`(기본)과 `?image=off`로 조건을 정한 뒤 새 문서를 연다.
+  이미지가 도착할 때까지 클릭·스크롤하지 않는다. PNG 표본은
+  `node scripts/generate-lcp-fixture.mjs`로 재생성할 수 있다.
+- CLS는 이동 간격 1초 미만·전체 길이 5초 미만인 구간별 합계 중 최대값이다.
+  양쪽 이미지 비교군은 하나의 문서 CLS에 함께 포함된다.
+- Web Vitals 수집기는 문서당 한 번 등록하며, React 화면은 구독만 한다.
+  route 태그는 문서가 시작된 경로다. 버전 비교는 `?version=A/B`로 조건을
+  고정하고 새 문서마다 표본을 만든다. 이전 문서의 값에는 이전 버전이 유지된다.
+
 ## API
 
 | 경로 | 용도 |
@@ -84,10 +113,11 @@ app/api/*               실험 조건을 만들기 위한 API (지연·크기·�
 | `/api/waterfall/{a,b,c}` | 순차/병렬 비교용 |
 | `/api/cache/no-store` | `cache-control: no-store` |
 | `/api/cache/max-age?maxAge=` | `public, max-age=N` |
-| `/api/cache/etag?v=` | ETag + 304 재검증 |
-| `/api/cache/cdn?sMaxAge=` | 브라우저 저장 금지 + CDN만 저장 |
+| `/api/cache/etag` | 같은 URL의 ETag + 304 재검증 |
+| `POST /api/cache/etag/version` | 실험 쿠키의 리소스 버전 변경 (GET 캐시 키 유지) |
+| `/api/cache/cdn?sMaxAge=` | 브라우저 즉시 만료 + CDN 유효 기간 |
 | `/api/search?q=&delay=` | race condition / abort |
-| `/api/image?ms=&w=&h=` | 지연 도착 이미지 (LCP·CLS) |
+| `/api/image?ms=&w=&h=` | 지연 도착 SVG (CLS), `pattern=noise`는 고정 900×420 PNG (LCP) |
 | `/api/offers?slowMs=&payloadRows=` | 종합 시나리오 |
 | `/api/log` | 관측 수집 엔드포인트 (서버 콘솔에만 출력) |
 
@@ -101,21 +131,64 @@ Vercel에 연결하면 `/cache/vercel-cdn`의 `x-vercel-cache`를 관찰할 수 
 - `reactStrictMode: true` — Phase 5-1의 전제
 - `productionBrowserSourceMaps: true` — Phase 8-2의 전제
 
-둘 다 값을 바꿔 가며 차이를 비교하는 용도로 쓴다.
+둘 다 값을 바꿔 가며 차이를 비교하는 용도로 쓴다. `productionBrowserSourceMaps`는
+Next 16 / Turbopack에서도 그대로 동작한다. true면 `.next/static/chunks`에 `.js.map`이
+남고 각 청크 끝에 `sourceMappingURL`이 붙는다. false면 둘 다 0이다.
+
+Next 16부터는 `next build`도 Turbopack을 쓴다. 압축된 이름과 청크 파일명이
+webpack 때와 다르므로, webpack 기준과 비교하고 싶으면 한 번 더 빌드한다.
+
+```bash
+pnpm build --webpack   # ▲ Next.js 16.3.3 (webpack)
+```
 
 ## 실측 기록
 
-이 저장소에서 실제로 확인한 값이다. 버전이 올라가면 달라질 수 있다.
-(Next 15.1.6 / React 19.0.0)
+이 저장소에서 실제로 확인한 값이다. 버전이 올라가면 달라진다.
 
-| 실험 | dev | production |
-| --- | --- | --- |
-| `/network/waterfall` 순차 | 1538ms | — |
-| `/network/waterfall` 병렬 | 517ms | — |
-| `/rendering/layout-thrashing` 섞어 쓰기 (400개) | 345ms | — |
-| `/rendering/layout-thrashing` 나눠 쓰기 (400개) | 5ms | — |
-| `/react-effect/duplicate-fetch` 케이스 A | render 6 / fetch 2 | render 2 / fetch 1 |
-| `/next-rendering/static` document TTFB | — | 2ms (값 고정) |
-| `/next-rendering/ssr` document TTFB | — | 715ms (값 매번 변경) |
-| `/performance/bundle-size` First Load JS | — | 111 kB |
-| `/performance/bundle-size/static-import` First Load JS | — | 136 kB |
+**Next 15.1.6 → 16.3.3 / React 19.0.0 → 19.2.8로 올리면서 아래 표의 대부분이
+무효가 됐다.** 기본 번들러가 Turbopack으로 바뀌었고, `next build` 출력 라우트
+표에서 Size / First Load JS 컬럼이 사라졌기 때문이다 (`--webpack`으로 빌드해도
+컬럼은 없다). 다시 잰 것만 갱신하고, 나머지는 재측정 대상으로 남겨 둔다.
+
+| 실험 | dev | production | 기준 |
+| --- | --- | --- | --- |
+| `/network/waterfall` 순차 | 재측정 필요 (구: 1538ms) | — | 15.1.6 |
+| `/network/waterfall` 병렬 | 재측정 필요 (구: 517ms) | — | 15.1.6 |
+| `/rendering/layout-thrashing` 섞어 쓰기 (400개) | 재측정 필요 (구: 345ms) | — | 15.1.6 |
+| `/rendering/layout-thrashing` 나눠 쓰기 (400개) | 재측정 필요 (구: 5ms) | — | 15.1.6 |
+| `/react-effect/duplicate-fetch` 케이스 A | 재측정 필요 (구: render 6 / fetch 2) | 재측정 필요 (구: render 2 / fetch 1) | 15.1.6 |
+| `/next-rendering/static` document TTFB | — | 재측정 필요 (구: 2ms, 값 고정) | 15.1.6 |
+| `/next-rendering/ssr` document TTFB | — | 재측정 필요 (구: 715ms, 값 매번 변경) | 15.1.6 |
+| `/performance/bundle-size` 첫 로드 JS | — | 565.1 kB raw / 174.1 kB gzip (8 청크) | 16.3.3 |
+| `/performance/bundle-size/static-import` 첫 로드 JS | — | 631.9 kB raw / 197.9 kB gzip (9 청크) | 16.3.3 |
+| 두 페이지 차이 (= lodash) | — | 66.8 kB raw / 23.8 kB gzip | 16.3.3 |
+
+번들 크기는 더 이상 build 출력에서 읽을 수 없으므로 재는 방법을 적어 둔다.
+위 값은 **해당 라우트의 프리렌더 HTML이 참조하는 `/_next/static/**.js`를 전부
+합산**한 것이다. Next 15의 First Load JS 컬럼과는 집계 기준이 달라 절대값을
+그대로 비교하면 안 된다.
+
+비교 가능한 것은 **두 페이지의 차이**다. 15.1.6에서 136 − 111 = 25 kB,
+16.3.3에서 23.8 kB(gzip). import 방식 하나만 바꿨을 때 lodash 한 개가
+첫 로드에 들어오고 나가는 크기는 버전이 올라가도 그대로다. 이 실험이
+확인하려던 것은 절대 크기가 아니라 이 차이였다.
+
+### 2026-09-07 회귀 확인
+
+Next 16.3.3 / React 19.2.8, webpack으로 빌드한 로컬 실행에서 확인했다.
+시간은 이 실행의 표본이며 다른 장비의 합격 기준으로 사용하지 않는다.
+
+| 실험 | 관측 |
+| --- | --- |
+| memo (dev) | hydration 오류 없음. 부모 클릭 후 primitive 호출 2 유지, 객체/콜백 자식 4 |
+| duplicate-fetch-render (production) | 입력 없이 fetch 1 / 부모 호출 2에서 멈춤 |
+| useMemo (production) | on 상태의 무관한 변경 0.00ms, off 전환 계산 4.70ms; memo 자식 호출 1 유지 |
+| LCP (production) | 텍스트 84ms → 지연 이미지 1276ms로 후보 교체 |
+| Web Vitals (dev) | LCP/FCP/TTFB/CLS/INP마다 하나의 metric id, 초기 보고 각 1회 |
+| 버전 비교 (production) | A 252ms / B 2560ms; A→B 전환 때 A 표본 태그 유지 |
+| ETag (production HTTP) | 동일 GET URL에서 200 → 304 → 버전 POST → 200 → 304 |
+| hydration 비교 (production) | 최종 텍스트: 일반 client / suppress server / effect client |
+| Error Boundary (production) | render throw → fallback → 초기화 → 정상 렌더 복귀 |
+
+CLS 구간 경계, 중복 수집, 버전·표본 보존은 `pnpm test`로 추가 검증한다.

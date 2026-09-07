@@ -2,7 +2,11 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Button, KV, Row, Toggle } from "@/components/lab-ui";
-import { RenderBadge, useRenderCount } from "@/components/RenderCount";
+import {
+  RenderBadge,
+  RenderCountValue,
+  useRenderCount,
+} from "@/components/RenderCount";
 
 const HeavyChild = memo(function HeavyChild({
   config,
@@ -33,14 +37,7 @@ export function Runner() {
 
   const [nudge, setNudge] = useState(0);
   const [fetchCount, setFetchCount] = useState(0);
-  const [commitCount, setCommitCount] = useState(0);
-  const commits = useRef(0);
-
-  commits.current += 1;
-
-  useEffect(() => {
-    setCommitCount(commits.current);
-  });
+  const renders = useRenderCount();
 
   // badDeps가 켜져 있으면 관련 없는 nudge 변경마다 요청이 다시 나간다.
   // deps 배열의 길이는 유지한 채 값만 바꾼다. 길이가 바뀌면 React가 별도 경고를 낸다.
@@ -91,7 +88,10 @@ export function Runner() {
         <KV
           items={[
             ["완료된 fetch 수", String(fetchCount)],
-            ["부모 렌더 수", String(commitCount)],
+            [
+              "부모 render 호출 수",
+              <RenderCountValue key="renders" count={renders} />,
+            ],
           ]}
         />
       </div>
@@ -104,8 +104,9 @@ export function Runner() {
         deps만 고치면 fetch 수는 줄지만 자식 렌더 수는 그대로일 수 있다. 반대로
         prop 참조만 고정하면 렌더는 줄지만 fetch는 그대로다. Network 탭과 React
         Profiler를 동시에 열고 어느 쪽 숫자가 움직이는지 본다. 개발 모드에서는
-        Strict Mode 때문에 렌더 수가 2배로 잡히므로, 렌더 수의 절대값이 아니라
-        토글을 바꿨을 때의 증감을 본다.
+        Strict Mode의 추가 함수 호출이 포함되며 fetch 완료도 상태를 갱신한다.
+        화면의 호출 수는 Profiler의 커밋 수와 다르므로, 절대값보다 토글을 바꿨을
+        때의 증감을 본다.
       </p>
     </div>
   );

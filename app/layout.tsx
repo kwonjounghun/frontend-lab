@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LabLink } from "@/components/LabLink";
 import "./globals.css";
 import { PHASES } from "@/lib/labs/phases";
 import { EXPERIMENTS } from "@/lib/labs/registry";
@@ -20,12 +20,12 @@ export default function RootLayout({
       <body className="min-h-screen">
         <div className="mx-auto flex max-w-[1400px] gap-8 px-6 py-6">
           <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-72 shrink-0 overflow-y-auto lg:block">
-            <Link
+            <LabLink
               href="/"
               className="mono block text-sm font-bold tracking-tight text-[var(--accent)]"
             >
               frontend-lab
-            </Link>
+            </LabLink>
             <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
               한 예제 = 하나의 질문 = 하나의 관찰 포인트
             </p>
@@ -38,12 +38,12 @@ export default function RootLayout({
                   <ul className="mt-1.5 space-y-0.5">
                     {EXPERIMENTS.filter((e) => e.phase === phase.no).map((e) => (
                       <li key={e.id}>
-                        <Link
+                        <LabLink
                           href={e.path}
                           className="block rounded px-2 py-1 text-[13px] text-[var(--fg)]/80 hover:bg-[var(--panel)] hover:text-[var(--accent)]"
                         >
                           {e.title}
-                        </Link>
+                        </LabLink>
                       </li>
                     ))}
                   </ul>

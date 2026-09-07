@@ -22,7 +22,7 @@ const ENDPOINTS: Record<Layer, { url: string; desc: string }> = {
   },
   cdn: {
     url: "/api/cache/cdn?sMaxAge=60",
-    desc: "브라우저에는 저장되지 않고 CDN에만 저장된다.",
+    desc: "브라우저 저장본은 즉시 만료되고, CDN 저장본은 s-maxage 동안 유효하다.",
   },
 };
 
@@ -122,8 +122,9 @@ export function Runner() {
       <p className="mt-4 text-[12px] leading-relaxed text-[var(--muted)]">
         분리 순서는 위에서 아래다. 먼저 Network에 요청이 나갔는지 본다 — 안 나갔으면
         앱 캐시다. 나갔다면 Size 열이 from cache인지 본다 — 그러면 브라우저 HTTP
-        캐시다. 서버까지 갔는데 x-vercel-cache가 HIT이면 CDN이다. DevTools의
-        Disable cache는 브라우저 계층만 무력화한다.
+        캐시다. 네트워크 응답의 x-vercel-cache가 HIT이면 원본 서버 대신 CDN이
+        응답한 것이다. Disable cache는 브라우저 저장본 사용을 제한하지만,
+        요청의 no-cache 헤더는 CDN 재검증에도 영향을 줄 수 있다.
       </p>
 
       <LogPanel lines={lines} onClear={clear} />

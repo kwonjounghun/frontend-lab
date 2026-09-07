@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LabLink } from "@/components/LabLink";
 import { PHASES } from "@/lib/labs/phases";
 import { EXPERIMENTS } from "@/lib/labs/registry";
 import { EnvBadge } from "@/components/EnvBadge";
@@ -45,7 +45,7 @@ export default function Home() {
               <ul className="mt-3 space-y-2">
                 {items.map((e) => (
                   <li key={e.id}>
-                    <Link
+                    <LabLink
                       href={e.path}
                       className="block rounded border border-[var(--line)] bg-[var(--panel)] px-4 py-3 transition hover:border-[var(--accent)]"
                     >
@@ -59,7 +59,7 @@ export default function Home() {
                       <p className="mt-1 text-[13px] leading-relaxed text-[var(--accent)]/80">
                         {e.question}
                       </p>
-                    </Link>
+                    </LabLink>
                   </li>
                 ))}
               </ul>

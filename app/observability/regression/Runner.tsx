@@ -1,95 +1,83 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { onLCP, type Metric } from "web-vitals";
+import { useEffect, useRef, useState } from "react";
 import { Button, KV, Row } from "@/components/lab-ui";
-import { collect } from "@/lib/observability/collect";
+import { getDocumentVitals } from "@/lib/observability/document-vitals";
+import {
+  REGRESSION_ROUTE,
+  VERSIONS,
+  type Sample,
+  type VersionKey,
+} from "@/lib/observability/regression";
 
-const STORAGE_KEY = "frontend-lab:regression:version";
-const HISTORY_KEY = "frontend-lab:regression:history";
-
-type Sample = { version: string; route: string; metric: string; value: number };
-
-/** 버전 B는 LCP 요소를 늦게 도착시켜 지표를 일부러 악화시킨다. */
-const VERSIONS = {
-  A: { label: "v1.0.0 (기준)", imageMs: 200 },
-  B: { label: "v1.1.0 (악화)", imageMs: 2500 },
-} as const;
-
-type VersionKey = keyof typeof VERSIONS;
-
-export function Runner() {
-  const [version, setVersion] = useState<VersionKey>("A");
+export function Runner({ version }: { version: VersionKey }) {
   const [history, setHistory] = useState<Sample[]>([]);
+  const [needsReload, setNeedsReload] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const imageRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
-    try {
-      const v = window.localStorage.getItem(STORAGE_KEY);
-      if (v === "A" || v === "B") setVersion(v);
-      const h = window.localStorage.getItem(HISTORY_KEY);
-      if (h) setHistory(JSON.parse(h));
-    } catch {
-      // 저장소 접근 실패 시 기본값으로 진행한다.
-    }
-  }, []);
+    const image = imageRef.current;
+    setImageLoaded(Boolean(image?.complete && image.naturalWidth > 0));
+    const vitals = getDocumentVitals();
+    const matchesDocument =
+      vitals.context.route === REGRESSION_ROUTE && vitals.context.version === version;
+    setNeedsReload(!matchesDocument);
+    setHistory(vitals.getHistory());
+    if (!matchesDocument) return;
 
-  useEffect(() => {
-    function report(metric: Metric) {
-      let current: VersionKey = "A";
-      try {
-        const v = window.localStorage.getItem(STORAGE_KEY);
-        if (v === "B") current = "B";
-      } catch {
-        // 무시
-      }
-
-      const sample: Sample = {
-        version: VERSIONS[current].label,
-        route: location.pathname,
-        metric: metric.name,
-        value: Math.round(metric.value),
-      };
-
-      // 버전과 라우트를 함께 실어야 "어느 배포의 어느 화면"인지 좁힐 수 있다.
-      collect({ type: "web-vital", ...sample, rating: metric.rating }, true);
-
-      setHistory((prev) => {
-        const next = [...prev, sample].slice(-20);
-        try {
-          window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-        } catch {
-          // 무시
-        }
-        return next;
-      });
-    }
-    onLCP(report);
-  }, []);
+    const update = () => setHistory(vitals.getHistory());
+    const unsubscribe = vitals.subscribe(update);
+    vitals.start();
+    update();
+    return unsubscribe;
+  }, [version]);
 
   function switchTo(v: VersionKey) {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, v);
-    } catch {
-      // 무시
-    }
-    // LCP는 첫 로드에만 확정되므로 새로고침해야 새 표본이 생긴다.
-    location.reload();
+    // A new document makes its SSR image, visible version and metric tag agree.
+    // The departing document retains its original version even during pagehide.
+    const url = new URL(REGRESSION_ROUTE, location.origin);
+    url.searchParams.set("version", v);
+    location.assign(url.href);
   }
 
   const conf = VERSIONS[version];
 
   return (
     <div>
+      {/* Put the largest candidate first so it is visible without scrolling. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={imageRef}
+        src={`/api/image?ms=${conf.imageMs}&w=900&h=420&pattern=noise&hue=${version === "A" ? 150 : 350}`}
+        alt={`${conf.label} LCP 후보 이미지`}
+        width={900}
+        height={420}
+        loading="eager"
+        fetchPriority="high"
+        onLoad={() => setImageLoaded(true)}
+        style={{ width: "100%", height: "auto", aspectRatio: "900 / 420" }}
+        className="rounded border border-[var(--line)]"
+      />
+
+      <p role="status" className="my-3 text-[12px] leading-relaxed text-[var(--muted)]">
+        {imageLoaded ? "이미지 도착 완료. " : "이미지를 기다리는 중. "}
+        이미지가 보일 때까지 클릭·키 입력·스크롤 없이 기다린 뒤, 버전 전환이나
+        탭 숨김으로 LCP를 확정한다. 이미지가 처음부터 화면 안에 보이도록 창 높이를 확보한다.
+      </p>
+
+      {needsReload && (
+        <p className="mb-3 text-[13px] text-[var(--warn)]">
+          링크 이동으로는 새 LCP 측정이 시작되지 않는다. 아래 버전 버튼으로 새 문서를 연다.
+        </p>
+      )}
+
       <Row>
         <Button onClick={() => switchTo("A")}>버전 A로 전환 후 새로고침</Button>
         <Button onClick={() => switchTo("B")}>버전 B로 전환 후 새로고침</Button>
         <Button
           onClick={() => {
-            try {
-              window.localStorage.removeItem(HISTORY_KEY);
-            } catch {
-              // 무시
-            }
+            getDocumentVitals().clearHistory();
             setHistory([]);
           }}
         >
@@ -102,20 +90,10 @@ export function Runner() {
           items={[
             ["현재 버전", conf.label],
             ["LCP 이미지 지연", `${conf.imageMs}ms`],
-            ["route 태그", "/observability/regression"],
+            ["route 태그", REGRESSION_ROUTE],
           ]}
         />
       </div>
-
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`/api/image?ms=${conf.imageMs}&w=900&h=420&hue=${version === "A" ? 150 : 350}`}
-        alt="LCP 후보 이미지"
-        width={900}
-        height={420}
-        style={{ width: "100%", height: "auto", aspectRatio: "900 / 420" }}
-        className="mt-4 rounded border border-[var(--line)]"
-      />
 
       <div className="mt-5">
         <div className="mono mb-1 text-[11px] uppercase tracking-wider text-[var(--muted)]">
@@ -139,7 +117,7 @@ export function Runner() {
               </tr>
             )}
             {history.map((s, i) => (
-              <tr key={i}>
+              <tr key={s.id ?? i}>
                 <td className="border-b border-[var(--line)] py-1.5 pr-3">
                   {s.version}
                 </td>
@@ -160,7 +138,8 @@ export function Runner() {
 
       <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted)]">
         표본이 한 개면 배포 간 차이인지 노이즈인지 알 수 없다. 각 버전에서 여러 번
-        새로고침해 값의 분포를 만든 뒤 비교한다.
+        새로고침해 값의 분포를 만든 뒤 비교한다. 버전은 URL로 고정되며 표본은
+        metric id마다 한 개씩 최대 20개 저장한다.
       </p>
     </div>
   );

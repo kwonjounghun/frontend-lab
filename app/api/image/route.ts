@@ -1,4 +1,6 @@
 import { intParam, sleep } from "@/lib/api/util";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,14 @@ export async function GET(request: Request) {
   const hue = intParam(url, "hue", 200, 360);
 
   await sleep(ms);
+
+  // LCP용: 단색 이미지의 후보 제외를 피하는 고정 900×420 PNG.
+  if (url.searchParams.get("pattern") === "noise") {
+    const bytes = await readFile(join(process.cwd(), "public", "lcp-sample.png"));
+    return new Response(new Uint8Array(bytes), {
+      headers: { "content-type": "image/png", "cache-control": "no-store" },
+    });
+  }
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <rect width="${w}" height="${h}" fill="hsl(${hue} 60% 35%)"/>

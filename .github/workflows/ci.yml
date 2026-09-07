@@ -36,6 +36,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Experiment regression tests
+        run: pnpm test
+
       # tsconfig의 include가 next-env.d.ts와 .next/types/**/*.ts를 잡는다.
       # 둘 다 build가 생성하므로 typecheck는 반드시 build 뒤에 온다.
       - name: Production build

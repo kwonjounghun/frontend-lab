@@ -23,62 +23,76 @@ export function HttpProbe({
   init,
   bodyField,
   extraButtons,
+  disabled = false,
 }: {
   url: string;
   headerKeys: string[];
   init?: RequestInit;
   /** 응답 JSON에서 화면에 보여줄 필드 이름. 값이 바뀌는지로 캐시 여부를 가늠한다. */
   bodyField?: string;
-  extraButtons?: React.ReactNode;
+  extraButtons?: (busy: boolean) => React.ReactNode;
+  disabled?: boolean;
 }) {
   const [rows, setRows] = useState<ProbeRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function send() {
     setBusy(true);
+    setError(null);
     const t0 = performance.now();
-    const res = await fetch(url, init);
-    const text = res.status === 304 ? "" : await res.text();
-    const ms = Math.round(performance.now() - t0);
+    try {
+      const res = await fetch(url, init);
+      const text = res.status === 304 ? "" : await res.text();
+      const ms = Math.round(performance.now() - t0);
 
-    let peek = text.slice(0, 80);
-    if (bodyField) {
-      try {
-        const json = JSON.parse(text);
-        peek = `${bodyField} = ${String(json[bodyField])}`;
-      } catch {
-        peek = text ? peek : "(본문 없음)";
+      let peek = text.slice(0, 80);
+      if (bodyField) {
+        try {
+          const json = JSON.parse(text);
+          peek = `${bodyField} = ${String(json[bodyField])}`;
+        } catch {
+          peek = text ? peek : "(본문 없음)";
+        }
       }
+
+      const headers: Record<string, string | null> = {};
+      for (const k of headerKeys) headers[k] = res.headers.get(k);
+
+      setRows((prev) => [
+        ...prev,
+        {
+          n: prev.length + 1,
+          status: res.status,
+          ms,
+          bodyBytes: new TextEncoder().encode(text).length,
+          headers,
+          bodyPeek: peek,
+        },
+      ]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
     }
-
-    const headers: Record<string, string | null> = {};
-    for (const k of headerKeys) headers[k] = res.headers.get(k);
-
-    setRows((prev) => [
-      ...prev,
-      {
-        n: prev.length + 1,
-        status: res.status,
-        ms,
-        bodyBytes: new TextEncoder().encode(text).length,
-        headers,
-        bodyPeek: peek,
-      },
-    ]);
-    setBusy(false);
   }
 
   return (
     <div>
       <Row>
-        <Button onClick={send} disabled={busy}>
+        <Button onClick={send} disabled={busy || disabled}>
           {busy ? "요청 중…" : "같은 URL 다시 요청"}
         </Button>
         <Button onClick={() => setRows([])}>표 비우기</Button>
-        {extraButtons}
+        {extraButtons?.(busy)}
       </Row>
 
       <div className="mono mt-4 text-[11px] text-[var(--muted)]">{url}</div>
+      {error && (
+        <p role="alert" className="mono mt-2 text-[12px]" style={{ color: "var(--bad)" }}>
+          요청 실패: {error}. 연결을 확인하고 다시 요청한다.
+        </p>
+      )}
 
       <div className="mt-2 overflow-x-auto">
         <table className="mono w-full min-w-[520px] border-collapse text-[12px]">
@@ -86,11 +100,11 @@ export function HttpProbe({
             <tr className="text-left text-[var(--muted)]">
               <th className="border-b border-[var(--line)] py-1.5 pr-3">#</th>
               <th className="border-b border-[var(--line)] py-1.5 pr-3">
-                status
+                fetch status
               </th>
               <th className="border-b border-[var(--line)] py-1.5 pr-3">ms</th>
               <th className="border-b border-[var(--line)] py-1.5 pr-3">
-                body
+                디코딩된 본문
               </th>
               {headerKeys.map((k) => (
                 <th

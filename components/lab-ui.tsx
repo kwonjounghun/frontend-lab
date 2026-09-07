@@ -113,7 +113,7 @@ export function LogPanel({
   );
 }
 
-export function KV({ items }: { items: [string, string][] }) {
+export function KV({ items }: { items: [string, React.ReactNode][] }) {
   return (
     <dl className="mono grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-[12px]">
       {items.map(([k, v]) => (

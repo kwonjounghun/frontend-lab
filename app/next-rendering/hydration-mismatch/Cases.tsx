@@ -36,11 +36,11 @@ export function MismatchCase() {
   );
 }
 
-/** 값 자체는 여전히 다르지만 경고만 억제한다. */
+/** 경고와 hydration 중 텍스트 보정을 생략하므로 서버 텍스트가 남는다. */
 export function SuppressedCase() {
   const where = typeof window === "undefined" ? "server" : "client";
   return (
-    <Card title="2. suppressHydrationWarning — 경고만 억제" tone="warn">
+    <Card title="2. suppressHydrationWarning — 경고와 텍스트 보정 생략" tone="warn">
       <span suppressHydrationWarning>렌더 위치: {where}</span>
     </Card>
   );

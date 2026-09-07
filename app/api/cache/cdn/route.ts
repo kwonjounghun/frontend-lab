@@ -4,7 +4,7 @@ import { envInfo, intParam, serverStamp } from "@/lib/api/util";
 export const dynamic = "force-dynamic";
 
 /**
- * 브라우저에는 저장을 허용하지 않고(max-age=0), CDN에만 저장을 허용한다(s-maxage).
+ * 브라우저 저장본은 즉시 만료(max-age=0), CDN 저장본은 s-maxage 동안 유효하다.
  * 그래서 x-vercel-cache 값만으로 CDN 계층을 분리해 볼 수 있다.
  */
 export async function GET(request: Request) {

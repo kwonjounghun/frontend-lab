@@ -2,7 +2,7 @@
 
 import { Component, type ReactNode } from "react";
 
-type Props = { children: ReactNode; label: string };
+type Props = { children: ReactNode; label: string; onReset?: () => void };
 type State = { error: Error | null };
 
 /**
@@ -34,7 +34,10 @@ export class ErrorBoundary extends Component<Props, State> {
             {this.state.error.message}
           </div>
           <button
-            onClick={() => this.setState({ error: null })}
+            onClick={() => {
+              this.props.onReset?.();
+              this.setState({ error: null });
+            }}
             className="mono mt-2 text-[11px] text-[var(--muted)] underline"
           >
             초기화

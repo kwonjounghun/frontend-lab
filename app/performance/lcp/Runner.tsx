@@ -5,10 +5,8 @@ import { Button, Row } from "@/components/lab-ui";
 
 type Candidate = { at: number; size: number; tag: string; id: string };
 
-export function Runner() {
+export function Runner({ includeImage }: { includeImage: boolean }) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [showImage, setShowImage] = useState(false);
-  const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     if (!("PerformanceObserver" in window)) return;
@@ -39,26 +37,21 @@ export function Runner() {
     <div>
       <Row>
         <Button
-          onClick={() => {
-            setShowImage(true);
-            setNonce((n) => n + 1);
-          }}
+          onClick={() => location.assign("/performance/lcp?image=on")}
         >
-          큰 이미지 나중에 삽입 (1200ms 뒤 도착)
+          지연 이미지 포함해서 새로 시작
         </Button>
         <Button
-          onClick={() => {
-            setShowImage(false);
-            setCandidates([]);
-          }}
+          onClick={() => location.assign("/performance/lcp?image=off")}
         >
-          이미지 제거 / 기록 비우기
+          텍스트만으로 새로 시작
         </Button>
       </Row>
 
       <p className="mt-3 text-[12px] text-[var(--muted)]">
-        LCP는 첫 사용자 입력 시점에 측정이 멈춘다. 순수한 첫 로드 LCP를 보려면
-        아무것도 클릭하지 말고 페이지를 새로고침한다.
+        현재 조건: {includeImage ? "이미지 1200ms 지연" : "텍스트만"}.
+        버튼은 조건을 정하고 새 문서를 연다. 새 페이지에서는 이미지가 도착할 때까지
+        클릭하거나 스크롤하지 않는다. 첫 입력에서 LCP 측정이 멈춘다.
       </p>
 
       <div
@@ -69,14 +62,13 @@ export function Runner() {
         차지하는 면적이 LCP 후보를 결정한다.
       </div>
 
-      {showImage && (
+      {includeImage && (
         <img
-          key={nonce}
           id="lcp-image"
-          src={`/api/image?ms=1200&w=900&h=400&hue=280&n=${nonce}`}
+          src="/api/image?ms=1200&pattern=noise"
           alt="지연 도착 이미지"
           width={900}
-          height={400}
+          height={420}
           className="mt-4 w-full rounded border border-[var(--line)]"
         />
       )}

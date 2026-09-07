@@ -1,58 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from "web-vitals";
 import { Button, Row } from "@/components/lab-ui";
-import { collect } from "@/lib/observability/collect";
-
-type Row = {
-  name: string;
-  value: number;
-  rating: string;
-  id: string;
-  count: number;
-};
+import { getDocumentVitals, WEB_VITALS_ROUTE } from "@/lib/observability/document-vitals";
+import type { MetricRow } from "@/lib/observability/metric-store";
 
 export function Runner() {
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<MetricRow[]>([]);
+  const [documentRoute, setDocumentRoute] = useState<string | null>(null);
 
   useEffect(() => {
-    function report(metric: Metric) {
-      setRows((prev) => {
-        const existing = prev.find((r) => r.id === metric.id);
-        const next: Row = {
-          name: metric.name,
-          value: Math.round(metric.value * 1000) / 1000,
-          rating: metric.rating,
-          id: metric.id,
-          count: (existing?.count ?? 0) + 1,
-        };
-        return existing
-          ? prev.map((r) => (r.id === metric.id ? next : r))
-          : [...prev, next];
-      });
+    const vitals = getDocumentVitals();
+    setDocumentRoute(vitals.context.route);
+    if (vitals.context.route !== WEB_VITALS_ROUTE) return;
 
-      // 페이지를 떠나는 중에도 유실되지 않도록 beacon으로 보낸다.
-      collect(
-        {
-          type: "web-vital",
-          name: metric.name,
-          value: metric.value,
-          rating: metric.rating,
-          id: metric.id,
-          navigationType: metric.navigationType,
-        },
-        true,
-      );
-    }
-
-    // reportAllChanges를 켜면 값이 확정되기 전 갱신도 모두 볼 수 있다.
-    const opts = { reportAllChanges: true };
-    onLCP(report, opts);
-    onCLS(report, opts);
-    onINP(report, opts);
-    onFCP(report);
-    onTTFB(report);
+    const update = () => setRows(vitals.getSnapshot());
+    const unsubscribe = vitals.subscribe(update);
+    vitals.start();
+    update();
+    return unsubscribe;
   }, []);
 
   return (
@@ -72,9 +38,16 @@ export function Runner() {
       </Row>
 
       <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted)]">
-        INP는 상호작용이 한 번이라도 있어야 보고된다. LCP는 페이지를 떠나거나
-        입력이 발생할 때 확정된다.
+        지표는 새 문서를 연 시점부터 측정한다. 링크로 들어왔다면 먼저 새로고침한다.
+        INP는 상호작용 후 보고되고, LCP는 첫 입력이나 탭 숨김에서 확정된다.
+        수집기는 문서마다 한 번 등록되며, 화면을 다시 열어도 보고 횟수가 중복되지 않는다.
       </p>
+
+      {documentRoute && documentRoute !== WEB_VITALS_ROUTE && (
+        <p role="status" className="mt-3 text-[13px] text-[var(--warn)]">
+          현재 문서는 {documentRoute}에서 시작했다. 이 실험의 지표를 수집하려면 새로고침한다.
+        </p>
+      )}
 
       <div className="mt-5">
         <div className="mono mb-1 text-[11px] uppercase tracking-wider text-[var(--muted)]">
@@ -104,7 +77,7 @@ export function Runner() {
                   {r.name}
                 </td>
                 <td className="border-b border-[var(--line)] py-1.5 pr-3">
-                  {r.value}
+                  {Math.round(r.value * 1000) / 1000}
                 </td>
                 <td
                   className="border-b border-[var(--line)] py-1.5 pr-3"

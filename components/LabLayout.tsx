@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LabLink } from "@/components/LabLink";
 import { getExperiment, getNext } from "@/lib/labs/registry";
 import { PHASES } from "@/lib/labs/phases";
 import { EnvBadge, EnvNotice } from "./EnvBadge";
@@ -123,12 +123,12 @@ export function LabLayout({
 
       {next && (
         <div className="mt-10 border-t border-[var(--line)] pt-4">
-          <Link
+          <LabLink
             href={next.path}
             className="mono text-sm text-[var(--accent)] hover:underline"
           >
             다음 실험 → {next.title}
-          </Link>
+          </LabLink>
         </div>
       )}
     </article>

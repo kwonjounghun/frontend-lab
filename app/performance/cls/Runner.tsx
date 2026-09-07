@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, KV, Row } from "@/components/lab-ui";
+import { createClsAccumulator, type LayoutShiftSample } from "@/lib/labs/cls";
 
 export function Runner() {
   const [nonce, setNonce] = useState(0);
@@ -10,20 +11,27 @@ export function Runner() {
 
   useEffect(() => {
     if (!("PerformanceObserver" in window)) return;
+    let accumulator = createClsAccumulator();
     const obs = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        const e = entry as PerformanceEntry & {
-          value: number;
-          hadRecentInput: boolean;
-        };
-        // 사용자 입력 직후 500ms 안의 이동은 CLS 점수에서 제외된다.
-        if (e.hadRecentInput) continue;
-        setCls((v) => v + e.value);
-        setShifts((n) => n + 1);
+        const result = accumulator.add(entry as PerformanceEntry & LayoutShiftSample);
+        // Strict Mode에서 buffered entries를 다시 읽어도 절대값으로 표시한다.
+        setCls(result.value);
+        setShifts(result.shifts);
       }
     });
     obs.observe({ type: "layout-shift", buffered: true });
-    return () => obs.disconnect();
+    const reset = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      accumulator = createClsAccumulator();
+      setCls(0);
+      setShifts(0);
+    };
+    window.addEventListener("pageshow", reset);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("pageshow", reset);
+    };
   }, []);
 
   const src = (hue: number) =>
@@ -38,14 +46,15 @@ export function Runner() {
       </Row>
 
       <p className="mt-3 text-[12px] text-[var(--muted)]">
-        점수로서의 CLS를 보려면 클릭이 아니라 새로고침으로 관찰한다. 버튼 클릭
-        직후 500ms 안의 이동은 hadRecentInput으로 제외되기 때문이다.
+        클릭 직후 500ms 안의 이동은 제외한다. 이 이미지의 도착은 1500ms 뒤이므로
+        점수에 포함될 수 있다. CLS는 이동 간격 1초 미만, 길이 5초 미만인 구간별
+        점수 중 최대값이다. 양쪽 비교군이 같은 문서 점수에 함께 포함된다.
       </p>
 
       <div className="mt-4">
         <KV
           items={[
-            ["누적 CLS (입력 제외)", cls.toFixed(4)],
+            ["CLS (최대 session window)", cls.toFixed(4)],
             ["관측된 shift 개수", String(shifts)],
           ]}
         />

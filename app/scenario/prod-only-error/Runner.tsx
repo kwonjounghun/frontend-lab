@@ -1,21 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, KV, LogPanel, Row, useLog } from "@/components/lab-ui";
+import { RenderCountValue, useRenderCount } from "@/components/RenderCount";
 
 // 빌드 시점에 치환된다. NEXT_PUBLIC_ 접두사가 없으면 클라이언트에서는 undefined다.
 const PUBLIC_VAR = process.env.NEXT_PUBLIC_LAB_FLAG;
-const PRIVATE_VAR = process.env.LAB_SECRET;
 
 export function Runner() {
   const { lines, log, clear } = useLog();
-  const renderCount = useRef(0);
-  renderCount.current += 1;
+  const renderCount = useRenderCount();
+  const [privateVar, setPrivateVar] = useState("—");
   const [effectCount, setEffectCount] = useState(0);
   const [chunkStatus, setChunkStatus] = useState("—");
   const [minifiedName, setMinifiedName] = useState("—");
 
   useEffect(() => {
+    // Client Component도 서버에서 프리렌더된다. 비공개 서버 값이 HTML에 담기지
+    // 않도록 브라우저에서만 읽고, 접두사 없는 값이 undefined인지 관찰한다.
+    setPrivateVar(String(process.env.LAB_SECRET));
     // Strict Mode가 렌더와 effect 중 무엇을 두 번 하는지가 관찰 대상이다.
     setEffectCount((c) => c + 1);
     log("effect 실행");
@@ -50,7 +53,7 @@ export function Runner() {
       <KV
         items={[
           ["NEXT_PUBLIC_LAB_FLAG", String(PUBLIC_VAR)],
-          ["LAB_SECRET (접두사 없음)", String(PRIVATE_VAR)],
+          ["LAB_SECRET (클라이언트에서 읽기)", privateVar],
           ["NODE_ENV", process.env.NODE_ENV],
         ]}
       />
@@ -60,7 +63,10 @@ export function Runner() {
       </div>
       <KV
         items={[
-          ["렌더 횟수", String(renderCount.current)],
+          [
+            "render 호출 수",
+            <RenderCountValue key="renders" count={renderCount} />,
+          ],
           ["effect 실행 횟수", String(effectCount)],
         ]}
       />

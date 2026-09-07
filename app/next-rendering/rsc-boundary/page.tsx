@@ -20,7 +20,7 @@ export default function Page() {
           <KVServer
             items={[
               ["서버 전용 마커", SERVER_ONLY_MARKER],
-              ["console.log 위치", "dev 서버 터미널"],
+              ["실행 위치", "서버 (dev 로그는 브라우저에 전달될 수도 있음)"],
               ["렌더 시각", new Date().toISOString()],
             ]}
           />
@@ -31,8 +31,9 @@ export default function Page() {
       <p className="mt-4 text-[12px] leading-relaxed text-[var(--muted)]">
         DevTools에서 <code>Ctrl/Cmd + Shift + F</code>(전체 검색)로 두 마커를 각각
         검색한다. SERVER_ONLY_MARKER는 HTML에는 있지만 JS 청크에는 없고,
-        CLIENT_BUNDLE_MARKER는 JS 청크에서 발견된다. 콘솔 로그가 어디에 찍히는지도
-        함께 본다.
+        CLIENT_BUNDLE_MARKER는 JS 청크에서 발견된다. 개발 모드는 서버 로그를
+        브라우저에 Server 표시로 전달할 수 있다. 로그의 표시 위치와 코드 실행
+        위치를 구분하고, HTML/RSC payload와 실행 가능한 JS 청크를 따로 확인한다.
       </p>
     </LabLayout>
   );

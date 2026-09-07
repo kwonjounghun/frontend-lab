@@ -1,10 +1,13 @@
 import { LabLayout } from "@/components/LabLayout";
 import { Runner } from "./Runner";
 
-export default function Page() {
+export default async function Page({ searchParams }: {
+  searchParams: Promise<{ image?: string }>;
+}) {
+  const includeImage = (await searchParams).image !== "off";
   return (
     <LabLayout id="performance-lcp">
-      <Runner />
+      <Runner includeImage={includeImage} />
     </LabLayout>
   );
 }

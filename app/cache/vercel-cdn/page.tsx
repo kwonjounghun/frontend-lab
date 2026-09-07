@@ -22,9 +22,11 @@ export default function Page() {
         />
       </div>
       <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted)]">
-        이 응답은 max-age=0 이라 브라우저에는 저장되지 않고, s-maxage로 CDN에만
-        저장된다. 그래서 x-vercel-cache 값만으로 CDN 계층을 분리해 볼 수 있다.
-        로컬에서는 x-vercel-cache 자체가 없으므로 항상 — 로 표시된다.
+        max-age=0은 브라우저 저장 금지가 아니라 즉시 만료를 뜻한다. 브라우저는
+        다시 확인하고, CDN은 서버의 s-maxage 설정에 따라 저장본을 사용할 수 있다.
+        Vercel은 s-maxage를 소비한 뒤 브라우저 응답에서 제거할 수 있다.
+        Disable cache를 끄고 같은 URL을 반복 요청해 x-vercel-cache와 age를 본다.
+        로컬에서는 x-vercel-cache가 없으므로 — 로 표시된다.
       </p>
     </LabLayout>
   );

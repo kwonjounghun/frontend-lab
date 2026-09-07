@@ -9,7 +9,10 @@ const CLIENT_ONLY_MARKER = "CLIENT_BUNDLE_MARKER_9f3a";
 export function ClientPart() {
   const [hydrated, setHydrated] = useState(false);
 
-  console.log("[client] ClientPart 렌더", CLIENT_ONLY_MARKER);
+  console.log(
+    `[${typeof window === "undefined" ? "server prerender" : "browser"}] ClientPart 렌더`,
+    CLIENT_ONLY_MARKER,
+  );
 
   useEffect(() => {
     setHydrated(true);
@@ -25,7 +28,7 @@ export function ClientPart() {
         items={[
           ["번들 마커", CLIENT_ONLY_MARKER],
           ["hydrated", String(hydrated)],
-          ["console.log 위치", "브라우저 콘솔"],
+          ["실행 위치", "초기 서버 HTML 생성 + 브라우저 hydration; effect는 브라우저"],
         ]}
       />
     </div>

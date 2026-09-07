@@ -154,12 +154,12 @@ export const EXPERIMENTS: Experiment[] = [
     ],
     expected: [
       "두 번째 요청의 Request Headers에 if-none-match가 실린다",
-      "내용이 그대로면 Status 304, body 길이 0",
-      "버전을 바꾸면 ETag가 달라지고 Status 200으로 돌아온다",
+      "내용이 그대로면 Network에서 Status 304, 전송 본문 0B. fetch 결과 표는 저장된 200 응답과 기존 본문을 보여준다",
+      "같은 GET URL을 유지한 채 내용 버전을 바꾸면 이전 If-None-Match와 새 ETag가 달라져 Network에서 200으로 돌아온다",
     ],
     falsifiableBy: [
       "if-none-match가 안 실린다면 첫 응답에 저장을 허용하는 cache-control이 있는지 확인한다 (no-store면 재검증 자체가 없다)",
-      "항상 200이면 서버가 ETag 비교를 실제로 하고 있는지 확인한다",
+      "표의 fetch status가 200인 것은 정상이다. Network도 항상 200이면 Disable cache를 끄고 if-none-match와 응답 ETag를 비교한다",
     ],
     env: "local-ok",
     next: "cache-vercel-cdn",
@@ -175,17 +175,17 @@ export const EXPERIMENTS: Experiment[] = [
     devtools: [
       "Network → Response Headers → x-vercel-cache (MISS / HIT / STALE)",
       "Network → Response Headers → age",
-      "Network → Response Headers → cache-control (s-maxage vs max-age)",
-      "Disable cache를 켠 상태에서(=브라우저 캐시 무력화) x-vercel-cache 값 관찰",
+      "서버 /api/cache/cdn 코드의 s-maxage 설정과 브라우저 Response Headers의 cache-control 비교",
+      "Disable cache를 끄고 페이지 내 같은 URL 요청 버튼으로 x-vercel-cache 관찰",
     ],
     expected: [
       "첫 요청 x-vercel-cache: MISS, 이후 요청 HIT",
       "HIT일 때 age가 0보다 크고 점점 증가한다",
-      "Disable cache로 브라우저 캐시를 꺼도 CDN은 계속 HIT을 낸다",
+      "브라우저가 매번 재검증해도 CDN에서 HIT을 낼 수 있다. s-maxage는 Vercel이 소비하므로 브라우저 응답에서 빠질 수 있다",
     ],
     falsifiableBy: [
       "로컬(next dev)에는 x-vercel-cache 헤더 자체가 없다. 이 실험은 배포 URL에서만 유효하다",
-      "항상 MISS라면 응답에 s-maxage가 실렸는지, 라우트가 dynamic으로 강제되지 않았는지 확인한다",
+      "항상 MISS라면 서버의 캐시 설정, Set-Cookie 및 요청의 Cache-Control/Pragma를 확인한다. DevTools의 no-cache 요청은 CDN 재검증에도 영향을 줄 수 있다",
     ],
     env: "vercel-only",
     next: "rendering-blocking-script",
@@ -391,9 +391,9 @@ export const EXPERIMENTS: Experiment[] = [
     ],
     expected: [
       "케이스 A(deps=[]): dev에서 fetch 2회, production에서 1회 — 차이가 Strict Mode다",
-      "케이스 A의 render 수는 dev 6, production 2. 렌더도 두 배가 되므로 렌더 수만 보고 원인을 단정하지 않는다",
+      "render는 함수 호출 횟수이고 커밋 수가 아니다. 요청 완료 상태 갱신과 배칭에도 영향을 받으므로 dev/prod의 절대값을 고정하지 않는다",
       "케이스 B: 관련 없는 상태를 바꿀 때마다 요청이 추가로 나간다. 이건 dev/production 모두에서 재현된다",
-      "케이스 C: 값은 같은데 참조가 달라 effect가 매 렌더 다시 실행되고, effect가 상태를 바꾸므로 무한 루프가 된다 (화면에서는 상한 10회). fetch 수는 두 환경에서 같고 render 수만 두 배가 된다",
+      "케이스 C: 값은 같아도 객체 참조가 달라 effect가 다시 실행되고, 응답 상태 갱신이 다음 렌더를 부른다. 두 환경 모두 요청 상한 10회에서 멈추며 render 수는 배칭과 Strict Mode에 따라 달라진다",
       "reactStrictMode를 false로 바꾸면 dev에서도 케이스 A가 fetch 1회가 된다",
     ],
     falsifiableBy: [
@@ -522,17 +522,17 @@ export const EXPERIMENTS: Experiment[] = [
     devtools: [
       "Network → document / .txt(RSC payload) 요청의 Response 내용",
       "Network → JS 청크 목록과 크기",
-      "Console → 서버 로그는 터미널에, 클라이언트 로그는 브라우저 콘솔에",
+      "Console → 개발 모드의 Server 표시와 브라우저 직접 실행 로그 구분; 서버 터미널과 대조",
       "Sources → 브라우저에 실제로 내려온 파일 목록에서 서버 전용 문자열 검색",
     ],
     expected: [
-      "Server Component 안의 console.log는 터미널에만 찍힌다",
-      "Client Component 안의 console.log는 브라우저 콘솔에 찍힌다",
+      "Server Component는 서버에서 실행된다. 개발 모드에서는 그 로그가 Server 표시와 함께 브라우저로 전달될 수도 있다",
+      "Client Component의 render 로그는 초기 서버 HTML 생성과 브라우저 hydration 양쪽에서 나올 수 있고, effect 로그는 브라우저에서만 실행된다",
       "Server Component 전용 상수 문자열은 브라우저 JS에서 검색되지 않는다",
     ],
     falsifiableBy: [
-      "서버 로그가 브라우저 콘솔에도 찍힌다면 그 컴포넌트가 'use client' 경계 안에 들어 있는 것이다",
-      "서버 전용 문자열이 브라우저 번들에서 검색된다면 그 값이 props로 클라이언트에 직렬화되어 넘어간 것이다",
+      "서버 로그가 브라우저에도 보인다는 사실만으로 client 경계를 판단하지 않는다. Server 표시, 실제 JS 청크 코드와 import 경계를 함께 확인한다",
+      "HTML/RSC에 서버 문자열이 있는 것은 정상이다. 실행 가능한 JS 청크에도 서버 구현이 있다면 use client import 경계를 확인한다",
     ],
     env: "local-ok",
     next: "next-rendering-hydration-mismatch",
@@ -554,7 +554,7 @@ export const EXPERIMENTS: Experiment[] = [
     expected: [
       "콘솔에 서버 텍스트와 클라이언트 텍스트가 함께 표시된 에러가 뜬다",
       "View Source의 값과 최종 화면의 값이 다르다",
-      "suppressHydrationWarning을 켜면 경고는 사라지지만 값 교체는 그대로 일어난다",
+      "독립된 suppressHydrationWarning 비교군은 경고 없이 서버 텍스트를 유지한다. React는 해당 불일치 텍스트를 hydration에서 패치하지 않는다",
     ],
     falsifiableBy: [
       "에러가 안 난다면 서버와 클라이언트가 같은 값을 만들어낸 것이다. 값의 출처(랜덤/시간/로케일/localStorage)를 확인한다",
@@ -585,7 +585,7 @@ export const EXPERIMENTS: Experiment[] = [
       "DevTools가 지목한 노드와 PerformanceObserver가 보고한 element가 일치한다",
     ],
     falsifiableBy: [
-      "큰 이미지를 넣었는데 LCP가 안 바뀐다면 그 이미지가 뷰포트 밖이거나 배경 이미지인지 확인한다",
+      "지연 이미지 조건으로 새 문서를 열었는지, 이미지가 뷰포트 안에서 충분히 크게 보이는지, 도착 전에 입력했는지 확인한다",
       "사용자 입력이 있으면 LCP 측정이 그 시점에 멈춘다. 측정 중에는 클릭하지 않는다",
     ],
     env: "local-ok",
@@ -602,13 +602,13 @@ export const EXPERIMENTS: Experiment[] = [
     devtools: [
       "Performance → Experience 트랙의 Layout Shift 블록 → 클릭해서 Moved from/to 확인",
       "Rendering 패널 → Layout Shift Regions (파란 영역이 번쩍인다)",
-      "페이지 내 PerformanceObserver의 CLS 누적값",
+      "페이지 내 PerformanceObserver의 CLS 최대 session window 점수",
       "Lighthouse → Cumulative Layout Shift",
     ],
     expected: [
       "크기 미지정 쪽에서만 Layout Shift 블록이 잡힌다",
       "Layout Shift Regions가 이미지 아래 영역에서 번쩍인다",
-      "aspect-ratio를 지정하면 CLS 누적값이 0에 가깝게 유지된다",
+      "aspect-ratio를 지정한 쪽의 이미지 도착에서는 이동이 생기지 않는다. 페이지 CLS에는 크기 미지정 비교군과 다른 이동도 함께 포함된다",
     ],
     falsifiableBy: [
       "shift가 안 잡힌다면 이미지가 이미 캐시되어 즉시 렌더된 것이다. Disable cache를 켜고 다시 본다",
@@ -637,7 +637,7 @@ export const EXPERIMENTS: Experiment[] = [
       "계산을 다음 프레임으로 미루면 INP가 줄지만 화면 갱신은 그만큼 늦다",
     ],
     falsifiableBy: [
-      "INP가 안 잡히면 상호작용 후 렌더가 실제로 일어났는지 확인한다. 렌더가 없으면 측정되지 않는다",
+      "빠른 이벤트는 표의 durationThreshold(16ms)보다 짧아 생략될 수 있다. DOM 변화가 없어도 상호작용은 측정 대상이며 클릭/키보드 입력 여부를 확인한다",
       "느린데 Processing이 짧다면 병목이 핸들러가 아니라 그 뒤의 렌더/레이아웃이다",
     ],
     env: "local-ok",
@@ -652,19 +652,21 @@ export const EXPERIMENTS: Experiment[] = [
     hypothesis:
       "정적 import한 라이브러리는 첫 로드의 JS에 포함되어 다운로드와 파싱/실행 시간을 늘린다. dynamic import하면 그 코드가 별도 청크로 빠져서 실제로 필요할 때만 내려온다.",
     devtools: [
-      "Network → JS 필터 → 청크 파일 이름과 크기",
+      "Network → JS 필터 → 청크 파일 이름과 Transferred / Size 컬럼",
+      "Network → Disable cache를 켜고 새로고침 → 하단 상태바의 transferred 합계",
       "Coverage 패널 → 내려왔지만 실행되지 않은 바이트 비율",
       "Performance → Main 트랙의 Compile Script / Evaluate Script",
-      "`next build` 출력의 라우트별 First Load JS",
+      "`pnpm analyze` → .next/diagnostics/analyze/index.html (Next.js Bundle Analyzer)",
     ],
     expected: [
-      "정적 import 페이지의 First Load JS가 더 크다",
+      "정적 import 페이지가 첫 로드에 더 많은 JS를 내려받는다 (Network transferred 합계 기준)",
       "dynamic import 페이지는 버튼을 누른 뒤에야 새 청크 요청이 Network에 나타난다",
       "Coverage에서 정적 import 쪽의 미사용 바이트 비율이 높다",
     ],
     falsifiableBy: [
       "dynamic인데 첫 로드에 이미 청크가 있다면 prefetch됐거나 다른 곳에서 정적으로도 import하고 있는 것이다",
-      "dev 모드의 번들 크기는 production과 다르다. 크기 비교는 `next build` 결과로 한다",
+      "dev 모드의 번들 크기는 production과 다르다. 크기 비교는 production build로 한다",
+      "Next 16의 build 출력 라우트 표에는 Size / First Load JS 컬럼이 없다. --webpack으로 빌드해도 마찬가지다. 숫자는 Network transferred 합계나 `pnpm analyze`에서 직접 읽는다",
     ],
     env: "prod-build-only",
     next: "debugging-exception",
@@ -719,6 +721,7 @@ export const EXPERIMENTS: Experiment[] = [
     falsifiableBy: [
       "dev 모드에서는 원래 항상 원본으로 보인다. 이 실험은 production build에서만 의미가 있다",
       "map 파일이 404라면 배포에 map이 포함되지 않은 것이다",
+      "Next 16의 기본 번들러는 Turbopack이다. 압축된 이름과 청크 파일명 형태가 webpack 때와 다르므로 예전 관찰 기록과 글자 그대로 비교하지 않는다. 비교하려면 --webpack으로 한 번 더 빌드한다",
     ],
     env: "prod-build-only",
     next: "debugging-error-boundary",
@@ -793,9 +796,9 @@ export const EXPERIMENTS: Experiment[] = [
     ],
     expected: [
       "LCP는 페이지를 떠나거나 상호작용할 때 확정된다",
-      "CLS는 이동이 생길 때마다 값이 갱신된다",
+      "CLS는 이동 구간의 최대 점수가 커질 때 갱신된다",
       "INP는 상호작용이 있어야 보고된다",
-      "payload에 metric 이름, 값, route가 함께 담긴다",
+      "payload에 metric 이름, 값, 문서가 시작된 route가 함께 담긴다. Strict Mode로 재마운트해도 같은 지표가 중복 수집되지 않는다",
     ],
     falsifiableBy: [
       "INP가 안 잡히면 상호작용을 한 번도 하지 않은 것이다",
@@ -819,13 +822,13 @@ export const EXPERIMENTS: Experiment[] = [
       "Response Headers → x-vercel-deployment-url (배포 환경)",
     ],
     expected: [
-      "버전 B(악화)에서 LCP 값이 버전 A보다 뚜렷하게 크다",
-      "같은 payload 안에 version과 route가 함께 들어간다",
+      "각 버전의 이미지가 보일 때까지 입력 없이 기다린 뒤 확정하면 B(악화)의 LCP가 A보다 크다",
+      "같은 payload 안에 측정 문서의 version과 route가 들어간다. A→B 전환 중 확정된 A 표본은 A 태그를 유지한다",
       "라우트 태그가 없으면 어느 화면이 문제인지 특정할 수 없다는 것을 확인한다",
     ],
     falsifiableBy: [
       "값 차이가 노이즈에 묻힌다면 표본이 하나뿐인 것이다. 여러 번 측정해 분포로 봐야 한다",
-      "버전을 바꿨는데 값이 같다면 악화 요인이 실제로 LCP 요소에 걸리지 않은 것이다",
+      "버전을 URL의 ?version=A/B로 바꿔 새 문서를 열었는지, 이미지가 뷰포트 안에 있는지, 도착 전에 클릭·스크롤했는지 확인한다",
     ],
     env: "local-ok",
     next: "scenario-slow-offer-list",
@@ -904,8 +907,8 @@ export const EXPERIMENTS: Experiment[] = [
     expected: [
       "요청 자체가 안 나감 → 앱 레벨(메모리) 캐시",
       "요청은 나가지만 from disk cache → 브라우저 HTTP 캐시",
-      "서버까지 갔는데 x-vercel-cache: HIT → CDN 캐시",
-      "Disable cache로 브라우저 층만 무력화해서 나머지를 분리한다",
+      "네트워크 요청의 x-vercel-cache: HIT → 원본 서버 대신 CDN 캐시가 응답",
+      "Disable cache로 브라우저 저장본 사용을 제한한 뒤 요청 헤더도 확인한다. no-cache 요청은 CDN 재검증에도 영향을 줄 수 있다",
     ],
     falsifiableBy: [
       "Disable cache를 켰는데도 옛날 값이면 브라우저 캐시가 원인이 아니다",

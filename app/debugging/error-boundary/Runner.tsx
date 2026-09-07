@@ -76,7 +76,7 @@ export function Runner() {
             렌더에서 throw 시키기
           </Button>
         </div>
-        <ErrorBoundary label="render case">
+        <ErrorBoundary label="render case" onReset={() => setArmed(false)}>
           <RenderThrower armed={armed} />
         </ErrorBoundary>
       </Case>

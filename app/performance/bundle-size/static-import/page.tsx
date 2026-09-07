@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LabLink } from "@/components/LabLink";
 import { Runner } from "./Runner";
 
 export default function Page() {
@@ -22,16 +22,17 @@ export default function Page() {
       <div className="mono mt-6 space-y-1 text-[13px] leading-relaxed text-[var(--fg)]/80">
         <div>▸ Network → JS 필터 → 페이지 진입 직후 내려온 청크 목록</div>
         <div>▸ Coverage 패널 → 내려왔지만 실행되지 않은 바이트</div>
-        <div>▸ next build 출력 → 이 라우트의 First Load JS</div>
+        <div>▸ Network → Disable cache 후 새로고침 → transferred 합계</div>
+        <div>▸ pnpm analyze → 번들 분석기에서 이 라우트의 청크 구성</div>
       </div>
 
       <div className="mt-8 border-t border-[var(--line)] pt-4">
-        <Link
+        <LabLink
           href="/performance/bundle-size"
           className="mono text-sm text-[var(--accent)] hover:underline"
         >
           ← dynamic import 버전으로 돌아가기
-        </Link>
+        </LabLink>
       </div>
     </article>
   );

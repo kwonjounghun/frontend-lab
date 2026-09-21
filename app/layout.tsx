@@ -3,6 +3,8 @@ import { LabLink } from "@/components/LabLink";
 import "./globals.css";
 import { PHASES } from "@/lib/labs/phases";
 import { EXPERIMENTS } from "@/lib/labs/registry";
+import { AppShell } from "@/components/AppShell";
+import { CHAPTERS } from "@/lib/foundations/registry";
 
 export const metadata: Metadata = {
   title: "frontend-lab",
@@ -18,8 +20,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body className="min-h-screen">
-        <div className="mx-auto flex max-w-[1400px] gap-8 px-6 py-6">
-          <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-72 shrink-0 overflow-y-auto lg:block">
+        <AppShell chapters={CHAPTERS.map(({ slug, title, number }) => ({ slug, title, number }))} labNavigation={<>
             <LabLink
               href="/"
               className="mono block text-sm font-bold tracking-tight text-[var(--accent)]"
@@ -50,9 +51,9 @@ export default function RootLayout({
                 </div>
               ))}
             </nav>
-          </aside>
-          <main className="min-w-0 flex-1 pb-24">{children}</main>
-        </div>
+          </>}>
+          {children}
+        </AppShell>
       </body>
     </html>
   );

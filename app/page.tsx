@@ -17,9 +17,15 @@ export default function Home() {
         한 예제 = 하나의 질문 = 하나의 관찰 포인트
       </div>
 
+      <a href="/foundations" className="mt-6 block rounded-lg border border-emerald-300/25 bg-emerald-300/5 p-5 transition hover:border-emerald-300/60">
+        <span className="mono text-[11px] tracking-widest text-emerald-300">별도 학습 과정</span>
+        <span className="mt-2 flex items-center justify-between gap-4 text-lg font-semibold">프론트엔드 역량 보완 학습 <span aria-hidden="true">↗</span></span>
+        <span className="mt-2 block text-sm leading-relaxed text-[var(--muted)]">구현할 때 헷갈리는 개념을 25개 차시로 확인해요. 전용 목차에서 설명과 실습을 고를 수 있어요.</span>
+      </a>
+
       <div className="mt-6 space-y-2 text-[13px] leading-relaxed text-[var(--muted)]">
         <p>
-          모든 페이지는 같은 순서를 따른다. 질문 → 가설 → 실행 → 관찰 → 판단 →
+          기존 실험 페이지는 같은 순서를 따른다. 질문 → 가설 → 실행 → 관찰 → 판단 →
           결과 기록.
         </p>
         <p>

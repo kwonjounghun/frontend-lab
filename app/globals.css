@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+.skip-to-content { position: fixed; top: -100px; left: 16px; z-index: 100; padding: 12px 18px; background: #e6e9ee; color: #0b0d10; border-radius: 4px; }
+.skip-to-content:focus { top: 12px; }
+
 :root {
   --bg: #0b0d10;
   --panel: #14181d;
